@@ -1,0 +1,1185 @@
+"use client";
+import React, {
+  useRef,
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+} from "react";
+import dynamic from "next/dynamic";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(ScrollTrigger, useGSAP);
+}
+// ── Lazy-load the Oracle Terminal (browser-only: AudioContext, Azure SDK) ─────
+const TransmissionTerminal = dynamic(() => import("./TransmissionTerminal"), {
+  ssr: false,
+});
+// ─── Constants ────────────────────────────────────────────────────────────────
+type Language = "EN" | "GE";
+const HEADLINE: Record<Language, string> = {
+  EN: "You've Been Left Behind by AI… Until Today.",
+  GE: "A.I უკვე გაგასწრო... თუმცა დღეიდან აღარ",
+};
+const FRONTIER_HEADING: Record<Language, string> = {
+  EN: "you pay with your time. Don't waste any more of it, because every wasted minute is wasted money. Let the A.I do the work for you.",
+  GE: "შენ იხდი დროით.შეწყვიტე ფლანგვა, რადგან ყოველი წუთი ფულია, ამუშავე a.i შენს ნაცვლად.",
+};
+// ── CHANGE 1: title and body are now { EN, GE } objects ──────────────────────
+const PYLONS = [
+  {
+    id: 1,
+    img: "/pylon-01.webp",
+    title: {
+      EN: "User Generated Content",
+      GE: "შექმენი რეკლამები",
+    },
+    body: {
+      EN: "Let the AI do the work for you, make professional videos and ads for brands and get paid",
+      GE: "ამუშავე a.i შენს ნაცვლად—შექმენი პროფესიონალური ვიდეოები და რეკლამები ბრენდებისთვის და მიიღე ანაზღაურება",
+    },
+  },
+  {
+    id: 2,
+    img: "/pylon-02.webp",
+    title: {
+      EN: "ALL in one place",
+      GE: "ყველაფერი ერთ ადგილას",
+    },
+    body: {
+      EN: "Experience the power of our AI agents system: autonomous collaborative agents that unify complex processes.",
+      GE: "გაეცანი ჩვენი A.I აგენტების სისტემას: მოაქციე რამდენიმე a.i ერთ სივრცეში და შეასრულებინე კომპლექსური დავალებები მარტივად.",
+    },
+  },
+  {
+    id: 3,
+    img: "/pylon-03.webp",
+    title: {
+      EN: "Discord",
+      GE: "Discord",
+    },
+    body: {
+      EN: "Vision and language fused into one continuous representation.",
+      GE: "ხედვა და ენა გაერთიანებული ერთ უწყვეტ წარმოდგენაში.",
+    },
+  },
+  {
+    id: 4,
+    img: "/pylon-04.webp",
+    title: {
+      EN: "Instagram models",
+      GE: "Instagram მოდელები",
+    },
+    body: {
+      EN: "Tune realistic models into a reliable money printer via our autonomous A.I system.",
+      GE: "შექმენი რეალისტიკური მოდელები ჩვენი a.i სისტემებით და გაადააქციე პირად ფულის პრინტერად.",
+    },
+  },
+  {
+    id: 5,
+    img: "/pylon-05.webp",
+    title: {
+      EN: "The other side of a.i",
+      GE: "AI-ის მეორე მხარე",
+    },
+    body: {
+      EN: "Set up your ComfyUI workflows and unlock endless free content generation",
+      GE: "გამართე სისტემები რომლითაც შეგეძლება უფასოდ დააგენერირო უსასრულო კონტენტი",
+    },
+  },
+];
+const IMAGE_ASSETS = [
+  "/bg-void.jpg",
+  "/shimmer.jpg",
+  "/singularity.webp",
+  ...PYLONS.map((p) => p.img),
+];
+// ─── Loading Screen ───────────────────────────────────────────────────────────
+const LoadingScreen: React.FC = () => (
+  <div
+    style={{
+      position: "fixed",
+      inset: 0,
+      background: "#03030a",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: "1.75rem",
+      zIndex: 9999,
+    }}
+  >
+    <svg width="48" height="48" viewBox="0 0 48 48">
+      <circle
+        cx="24"
+        cy="24"
+        r="20"
+        stroke="rgba(255,255,255,0.06)"
+        strokeWidth="3"
+        fill="none"
+      />
+      <circle
+        cx="24"
+        cy="24"
+        r="20"
+        stroke="white"
+        strokeWidth="3"
+        fill="none"
+        strokeLinecap="round"
+        strokeDasharray="32 96"
+        style={{
+          transformOrigin: "center",
+          animation: "spin 0.85s linear infinite",
+        }}
+      />
+    </svg>
+    <p
+      style={{
+        color: "rgba(255,255,255,0.35)",
+        fontFamily: "monospace",
+        fontSize: "0.58rem",
+        letterSpacing: "0.35em",
+      }}
+    >
+      PRELOADING 4K ASSETS...
+    </p>
+    <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+  </div>
+);
+// ─── Pylon Card ───────────────────────────────────────────────────────────────
+interface PylonCardProps {
+  pylon: (typeof PYLONS)[0];
+  lang: Language; // ── CHANGE 2: added lang prop
+  style?: React.CSSProperties;
+  ctaOverride?: React.ReactNode;
+  "data-cta"?: string;
+}
+const PylonCard = React.forwardRef<HTMLElement, PylonCardProps>(
+  (
+    { pylon, lang, style: styleProp, ctaOverride, "data-cta": dataCta },
+    ref // ── CHANGE 2: destructure lang
+  ) => (
+    <article
+      ref={ref}
+      data-cta={dataCta}
+      style={{
+        flexShrink: 0,
+        width: "clamp(240px, 26vw, 360px)",
+        height: "70vh",
+        borderRadius: "1.25rem",
+        overflow: "hidden",
+        position: "relative",
+        border: "1px solid rgba(255,255,255,0.09)",
+        ...styleProp,
+      }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={pylon.img}
+        alt={pylon.title[lang]} // ── CHANGE 2: use lang key
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background:
+            "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.15) 60%, transparent 100%)",
+        }}
+      />
+      {/* Caption: CTA override for Discord, glassmorphism for all others */}
+      {ctaOverride ?? (
+        <div
+          style={{
+            position: "absolute",
+            bottom: "1.25rem",
+            left: "0.85rem",
+            right: "0.85rem",
+            background: "rgba(255,255,255,0.05)",
+            backdropFilter: "blur(20px)",
+            WebkitBackdropFilter: "blur(20px)",
+            border: "1px solid rgba(255,255,255,0.11)",
+            borderRadius: "0.8rem",
+            padding: "1rem 1.1rem",
+          }}
+        >
+          <h3
+            style={{
+              color: "white",
+              fontSize: "0.8rem",
+              fontWeight: 700,
+              letterSpacing: "0.07em",
+              marginBottom: "0.4rem",
+              fontFamily: `'Inter','Helvetica Neue',sans-serif`,
+              textTransform: "uppercase",
+            }}
+          >
+            {pylon.title[lang]} {/* ── CHANGE 2 */}
+          </h3>
+          <p
+            style={{
+              color: "rgba(255,255,255,0.58)",
+              fontSize: "0.72rem",
+              lineHeight: 1.65,
+              fontFamily: `'Inter','Helvetica Neue',sans-serif`,
+            }}
+          >
+            {pylon.body[lang]} {/* ── CHANGE 2 */}
+          </p>
+        </div>
+      )}
+      {/* Index badge */}
+      <div
+        style={{
+          position: "absolute",
+          top: "0.9rem",
+          right: "0.9rem",
+          width: "1.9rem",
+          height: "1.9rem",
+          borderRadius: "50%",
+          background: "rgba(255,255,255,0.09)",
+          backdropFilter: "blur(10px)",
+          WebkitBackdropFilter: "blur(10px)",
+          border: "1px solid rgba(255,255,255,0.18)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "rgba(255,255,255,0.65)",
+          fontSize: "0.55rem",
+          fontFamily: "monospace",
+        }}
+      >
+        0{pylon.id}
+      </div>
+    </article>
+  )
+);
+PylonCard.displayName = "PylonCard";
+// ─── Hero ─────────────────────────────────────────────────────────────────────
+const Hero: React.FC = () => {
+  const [lang, setLang] = useState<Language>("EN");
+  const [ready, setReady] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(false); // ── ORACLE TRIGGER
+  // DOM refs
+  const trackRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const bgRef = useRef<HTMLImageElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const shimmerRef = useRef<HTMLImageElement>(null);
+  const singularityRef = useRef<HTMLImageElement>(null);
+  const pylonWrapRef = useRef<HTMLDivElement>(null);
+  const pylonRailRef = useRef<HTMLDivElement>(null);
+  const pylonCardRefs = useRef<(HTMLElement | null)[]>([]);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const frontierRef = useRef<HTMLDivElement>(null);
+  // ── Audio Unlock — refs & state ────────────────────────────────────────────
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
+  const [isTouch, setIsTouch] = useState(false);
+  const audioUnlockedRef = useRef(false);
+  const isTouchRef = useRef(false);
+  const mouseInSceneRef = useRef(false);
+  const isInVideoZoneRef = useRef(false);
+  const volumeProxyRef = useRef({ volume: 0 });
+  const zoneOpacityRef = useRef({ value: 0 });
+  const followerRef = useRef<HTMLDivElement>(null);
+  const beaconRef = useRef<HTMLDivElement>(null);
+  // ── Asset Gate ─────────────────────────────────────────────────────────────
+  const markReady = useCallback(() => setReady(true), []);
+  useEffect(() => {
+    let loaded = 0;
+    const total = IMAGE_ASSETS.length + 1;
+    const tick = () => {
+      if (++loaded >= total) markReady();
+    };
+    IMAGE_ASSETS.forEach((src) => {
+      const img = new Image();
+      img.src = src;
+      img.onload = tick;
+      img.onerror = tick;
+    });
+    const vid = videoRef.current;
+    if (vid) {
+      if (vid.readyState >= 1) {
+        tick();
+      } else {
+        vid.onloadedmetadata = tick;
+        vid.onerror = tick;
+      }
+    } else {
+      tick();
+    }
+    const bail = setTimeout(markReady, 4000);
+    return () => clearTimeout(bail);
+  }, [markReady]);
+  // ── Touch Device Detection ─────────────────────────────────────────────────
+  useEffect(() => {
+    const touch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    setIsTouch(touch);
+    isTouchRef.current = touch;
+  }, []);
+  // ── Desktop: Mouse Follower (gsap.quickTo) ─────────────────────────────────
+  useEffect(() => {
+    if (!ready || isTouch || audioUnlocked) return;
+    const follower = followerRef.current;
+    const scene = sceneRef.current;
+    if (!follower || !scene) return;
+    // Park off-screen, invisible
+    gsap.set(follower, {
+      xPercent: -50,
+      yPercent: -50,
+      x: -300,
+      y: -300,
+    });
+    const xTo = gsap.quickTo(follower, "x", {
+      duration: 0.6,
+      ease: "power3",
+    });
+    const yTo = gsap.quickTo(follower, "y", {
+      duration: 0.6,
+      ease: "power3",
+    });
+    const onMove = (e: MouseEvent) => {
+      if (!mouseInSceneRef.current) {
+        mouseInSceneRef.current = true;
+        // Teleport to mouse position on first entry (skip the 0.6s lag)
+        gsap.set(follower, { x: e.clientX, y: e.clientY });
+        // Show at current zone opacity
+        follower.style.opacity = String(zoneOpacityRef.current.value);
+      }
+      xTo(e.clientX);
+      yTo(e.clientY);
+    };
+    const onLeave = () => {
+      mouseInSceneRef.current = false;
+      follower.style.opacity = "0";
+    };
+    scene.addEventListener("mousemove", onMove);
+    scene.addEventListener("mouseleave", onLeave);
+    return () => {
+      mouseInSceneRef.current = false;
+      scene.removeEventListener("mousemove", onMove);
+      scene.removeEventListener("mouseleave", onLeave);
+    };
+  }, [ready, isTouch, audioUnlocked]);
+  // ── Audio Unlock Handler ("No Ghost Click" Rule) ───────────────────────────
+  // Audio can ONLY be unlocked when the user is physically in the video zone.
+  // Clicking on the Black Hole or the Pylons does absolutely nothing.
+  const handleUnlockAudio = useCallback(() => {
+    if (!isInVideoZoneRef.current || audioUnlockedRef.current) return;
+    const vid = videoRef.current;
+    if (!vid) return;
+    audioUnlockedRef.current = true;
+    // Set volume to current scroll-derived value, THEN unmute
+    vid.volume = Math.max(0, Math.min(1, volumeProxyRef.current.volume));
+    vid.muted = false;
+    vid.play().catch(() => {}); // safety: re-trigger play after unmute
+    setAudioUnlocked(true);
+    // Restore cursor immediately on unlock
+    document.body.style.cursor = "auto";
+    // Kill CSS animations + animate out follower & beacon
+    [followerRef.current, beaconRef.current].forEach((el) => {
+      if (el) {
+        el.style.animation = "none";
+        gsap.to(el, {
+          scale: 0,
+          opacity: 0,
+          duration: 0.5,
+          ease: "back.in(1.7)",
+        });
+      }
+    });
+  }, []);
+  // ── Master GSAP Timeline ───────────────────────────────────────────────────
+  useGSAP(
+    () => {
+      if (!ready || !trackRef.current) return;
+      const rail = pylonRailRef.current;
+      const railShift = rail
+        ? -(rail.scrollWidth - window.innerWidth + 80)
+        : -2400;
+      if (pylonCardRefs.current.length) {
+        gsap.set(pylonCardRefs.current, {
+          x: "100vw",
+          y: 300,
+          rotation: 15,
+          opacity: 0,
+          transformOrigin: "center bottom",
+        });
+      }
+      if (frontierRef.current)
+        gsap.set(frontierRef.current, { opacity: 0, x: -60 });
+      if (pylonWrapRef.current) gsap.set(pylonWrapRef.current, { opacity: 1 });
+      // ─────────────────────────────────────────────────────────────────────
+      // FIX: Zone boundaries derived from the Pill opacity tweens.
+      //   • Pill fade-IN  starts at 0.18  (duration 0.14)
+      //   • Pill fade-OUT starts at 0.40  (duration 0.10, ends at 0.50)
+      // The zone boolean must be true for the ENTIRE window where the Pill
+      // has non-zero opacity, so the user can always click what they see.
+      // ─────────────────────────────────────────────────────────────────────
+      const ZONE_START = 0.18;
+      const ZONE_END = 0.5;
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: trackRef.current,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: 1.4,
+          // ── Action Zone Lock: track whether user is in the video zone ──
+          onUpdate: (self) => {
+            const p = self.progress;
+            const inZone = p >= ZONE_START && p <= ZONE_END;
+            isInVideoZoneRef.current = inZone;
+            // Adaptive Cursor Sync — cursor:none ONLY inside the video zone
+            if (audioUnlockedRef.current || isTouchRef.current) {
+              // After unlock or on touch: always auto
+              if (document.body.style.cursor !== "auto") {
+                document.body.style.cursor = "auto";
+              }
+            } else if (inZone) {
+              if (document.body.style.cursor !== "none") {
+                document.body.style.cursor = "none";
+              }
+            } else {
+              if (document.body.style.cursor !== "auto") {
+                document.body.style.cursor = "auto";
+              }
+            }
+          },
+        },
+      });
+      // ACT 1: THE SQUEEZE (0% → 15%)
+      if (headingRef.current)
+        tl.to(
+          headingRef.current,
+          { opacity: 0, y: -80, ease: "power2.in", duration: 0.15 },
+          0
+        );
+      if (singularityRef.current)
+        tl.to(
+          singularityRef.current,
+          { scale: 30, rotation: 720, ease: "none", duration: 0.18 },
+          0
+        );
+      if (shimmerRef.current)
+        tl.to(
+          shimmerRef.current,
+          { scale: 2.5, opacity: 0.9, ease: "none", duration: 0.03 },
+          0
+        );
+      // ACT 2: THE PORTAL (15% → 40%)
+      if (videoRef.current)
+        tl.to(
+          videoRef.current,
+          {
+            clipPath: "circle(150% at 50% 50%)",
+            ease: "power4.inOut",
+            duration: 0.25,
+          },
+          0.15
+        );
+      if (singularityRef.current)
+        tl.to(
+          singularityRef.current,
+          { opacity: 0, ease: "power2.in", duration: 0.08 },
+          0.24
+        );
+      if (shimmerRef.current)
+        tl.to(
+          shimmerRef.current,
+          { opacity: 0, ease: "power2.in", duration: 0.01 },
+          0.02
+        );
+      // ACT 3: CINEMATIC LOCK / DWELL (40% → 60%) — intentional hold, no tweens
+      // ACT 4: THE TRANSITION (Starts at 50% instead of 30%)
+      if (videoRef.current)
+        tl.to(
+          videoRef.current,
+          {
+            filter: "brightness(0.2) blur(15px)",
+            ease: "power2.inOut",
+            duration: 0.1,
+          },
+          0.4
+        );
+      if (bgRef.current)
+        tl.to(
+          bgRef.current,
+          { opacity: 0.85, ease: "power1.inOut", duration: 0.1 },
+          0.4
+        );
+      if (frontierRef.current)
+        tl.to(
+          frontierRef.current,
+          { opacity: 1, x: 0, ease: "power3.out", duration: 0.1 },
+          0.42
+        );
+      // ── AUDIO: Zone-aware UI visibility ────────────────────────────────────
+      // The Audio UI is only visible when the video is on-screen (Acts 2-3).
+      // It fades in as the portal opens, and fades out during the Act 4 blur.
+      zoneOpacityRef.current.value = 0;
+      const syncZoneUI = () => {
+        if (audioUnlockedRef.current) return; // already dismissed
+        const v = zoneOpacityRef.current.value;
+        // Beacon (mobile): directly driven by zone
+        if (beaconRef.current && isTouchRef.current) {
+          beaconRef.current.style.opacity = String(v);
+        }
+        // Follower (desktop): driven by zone × mouse presence
+        if (
+          followerRef.current &&
+          !isTouchRef.current &&
+          mouseInSceneRef.current
+        ) {
+          followerRef.current.style.opacity = String(v);
+        }
+      };
+      // Fade IN — video appearing through the portal  (starts at ZONE_START)
+      tl.to(
+        zoneOpacityRef.current,
+        {
+          value: 1,
+          duration: 0.14,
+          ease: "power2.inOut",
+          onUpdate: syncZoneUI,
+        },
+        ZONE_START
+      );
+      // Fade OUT — Act 4 blur/darken begins
+      tl.to(
+        zoneOpacityRef.current,
+        { value: 0, duration: 0.1, ease: "power2.inOut", onUpdate: syncZoneUI },
+        0.4
+      );
+      // ── AUDIO: Dual-sided volume control ───────────────────────────────────
+      // Volume ramps up as the video enters, ramps down during Act 4 blur.
+      // Works in both scroll directions because GSAP scrub reverses tweens.
+      volumeProxyRef.current.volume = 0;
+      const syncVolume = () => {
+        const vid = videoRef.current;
+        if (vid && audioUnlockedRef.current) {
+          vid.volume = Math.max(0, Math.min(1, volumeProxyRef.current.volume));
+        }
+      };
+      // Volume IN — synced with video portal opening
+      tl.to(
+        volumeProxyRef.current,
+        {
+          volume: 1,
+          duration: 0.2,
+          ease: "power2.inOut",
+          onUpdate: syncVolume,
+        },
+        0.15
+      );
+      // Volume OUT — synced with Act 4 blur/darken
+      tl.to(
+        volumeProxyRef.current,
+        {
+          volume: 0,
+          duration: 0.1,
+          ease: "power2.inOut",
+          onUpdate: syncVolume,
+        },
+        0.4
+      );
+      // ACT 5: PYLON ENTRY + HORIZONTAL RAIL (75% → 100%)
+      if (frontierRef.current)
+        tl.to(
+          frontierRef.current,
+          { opacity: 0, x: -40, ease: "power2.in", duration: 0.05 },
+          0.55
+        );
+      if (pylonCardRefs.current.length) {
+        tl.to(
+          pylonCardRefs.current,
+          {
+            x: 0,
+            y: 0,
+            rotation: 0,
+            opacity: 1,
+            ease: "expo.out",
+            stagger: 0.018,
+            duration: 0.12,
+          },
+          0.55
+        );
+      }
+      if (rail)
+        tl.to(rail, { x: railShift, ease: "none", duration: 0.15 }, 0.55);
+      return () => {
+        tl.kill();
+        ScrollTrigger.getAll().forEach((st) => st.kill());
+        // Restore cursor on cleanup
+        document.body.style.cursor = "auto";
+      };
+    },
+    { scope: sceneRef, dependencies: [ready] }
+  );
+  // ── Memoised base styles ───────────────────────────────────────────────────
+  const fill = useMemo<React.CSSProperties>(
+    () => ({
+      position: "absolute",
+      inset: 0,
+      width: "100%",
+      height: "100%",
+      objectFit: "cover",
+      pointerEvents: "none",
+    }),
+    []
+  );
+  // ── Render ────────────────────────────────────────────────────────────────
+  if (!ready) return <LoadingScreen />;
+  return (
+    <>
+      <div
+        ref={trackRef}
+        style={{ height: "1200vh", position: "relative", width: "100%" }}
+      />
+      <div
+        ref={sceneRef}
+        onClick={handleUnlockAudio}
+        style={{
+          position: "fixed",
+          inset: 0,
+          overflow: "hidden",
+          background: "#03030a",
+        }}
+      >
+        {/* z:0 — bg-void */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          ref={bgRef}
+          src="/bg-void.jpg"
+          alt=""
+          style={{ ...fill, zIndex: 0, opacity: 0.55 }}
+        />
+        {/* z:5 — intro.mp4 */}
+        <video
+          ref={videoRef}
+          src="/intro.mp4"
+          autoPlay
+          muted
+          loop
+          playsInline
+          style={{
+            ...fill,
+            zIndex: 5,
+            clipPath: "circle(0% at 50% 50%)",
+            willChange: "clip-path, filter",
+          }}
+        />
+        {/* z:10 — shimmer */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          ref={shimmerRef}
+          src="/shimmer.jpg"
+          alt=""
+          style={{
+            ...fill,
+            zIndex: 10,
+            mixBlendMode: "screen",
+            willChange: "transform, opacity",
+          }}
+        />
+        {/* z:15 — singularity */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          ref={singularityRef}
+          src="/singularity.webp"
+          alt=""
+          style={{
+            position: "absolute",
+            zIndex: 15,
+            top: "50%",
+            left: "50%",
+            width: "min(36vh, 36vw)",
+            height: "min(36vh, 36vw)",
+            objectFit: "contain",
+            transform: "translate(-50%, -50%)",
+            transformOrigin: "center center",
+            pointerEvents: "none",
+            willChange: "transform, opacity",
+          }}
+        />
+        {/* z:20 — Knowledge Layer */}
+        <div
+          ref={pylonWrapRef}
+          style={{
+            position: "absolute",
+            inset: 0,
+            zIndex: 20,
+            pointerEvents: "none",
+          }}
+        >
+          {/* Act 4 — Frontier Heading */}
+          <div
+            ref={frontierRef}
+            style={{
+              position: "absolute",
+              top: "50%",
+              left: "clamp(2rem, 6vw, 5rem)",
+              transform: "translateY(-50%)",
+              willChange: "transform, opacity",
+            }}
+          >
+            <p
+              style={{
+                color: "rgba(255,255,255,0.4)",
+                fontFamily: "monospace",
+                fontSize: "0.6rem",
+                letterSpacing: "0.3em",
+                marginBottom: "1rem",
+                textTransform: "uppercase",
+              }}
+            >
+              ACT IV — KNOWLEDGE LAYER
+            </p>
+            <h2
+              style={{
+                color: "white",
+                fontSize: "clamp(1.2rem, 3.5vw, 3rem)",
+                fontWeight: 800,
+                lineHeight: 1.2,
+                letterSpacing: "-0.03em",
+                fontFamily: `'Inter','Helvetica Neue',Arial,sans-serif`,
+                textTransform: "uppercase",
+                maxWidth: "12ch",
+              }}
+            >
+              {FRONTIER_HEADING[lang]}
+            </h2>
+          </div>
+          {/* Act 5 — Pylon Rail */}
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              display: "flex",
+              alignItems: "center",
+              pointerEvents: "none",
+            }}
+          >
+            <div
+              ref={pylonRailRef}
+              style={{
+                display: "flex",
+                gap: "1.25rem",
+                paddingLeft: "5vw",
+                paddingRight: "5vw",
+                willChange: "transform",
+                pointerEvents: "auto",
+              }}
+            >
+              {PYLONS.map((pylon, i) => {
+                const isDiscord = pylon.id === 3;
+                return (
+                  <PylonCard
+                    key={pylon.id}
+                    pylon={pylon}
+                    lang={lang} // ── CHANGE 3: pass active language
+                    ref={(el) => {
+                      pylonCardRefs.current[i] = el;
+                    }}
+                    data-cta={isDiscord ? "true" : undefined}
+                    style={
+                      isDiscord
+                        ? {
+                            width: "clamp(280px, 30vw, 420px)",
+                            transform: "scale(1.1)",
+                            transformOrigin: "center center",
+                            boxShadow:
+                              "0 0 0 1px rgba(88,101,242,0.5), 0 0 28px 6px rgba(88,101,242,0.25), 0 0 60px 12px rgba(88,101,242,0.12)",
+                            animation:
+                              "discord-pulse 2.8s ease-in-out infinite",
+                          }
+                        : undefined
+                    }
+                    ctaOverride={
+                      isDiscord ? (
+                        <a
+                          href="https://discord.gg/YOUR_INVITE"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            position: "absolute",
+                            bottom: "1.25rem",
+                            left: "0.85rem",
+                            right: "0.85rem",
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "0.5rem",
+                            padding: "1.2rem 1.1rem",
+                            borderRadius: "0.8rem",
+                            background:
+                              "linear-gradient(135deg, #5865F2 0%, #8547FF 100%)",
+                            border: "1px solid rgba(255,255,255,0.18)",
+                            cursor: "pointer",
+                            textDecoration: "none",
+                            transition: "filter 0.2s ease",
+                          }}
+                          onMouseEnter={(e) => {
+                            (
+                              e.currentTarget as HTMLAnchorElement
+                            ).style.filter = "brightness(1.2)";
+                          }}
+                          onMouseLeave={(e) => {
+                            (
+                              e.currentTarget as HTMLAnchorElement
+                            ).style.filter = "brightness(1)";
+                          }}
+                        >
+                          {/* Discord icon */}
+                          <svg
+                            width="22"
+                            height="16"
+                            viewBox="0 0 71 55"
+                            fill="white"
+                            aria-hidden="true"
+                          >
+                            <path d="M60.1 4.9A58.5 58.5 0 0 0 45.5.4a.2.2 0 0 0-.2.1 40.7 40.7 0 0 0-1.8 3.7 54 54 0 0 0-16.2 0A37.8 37.8 0 0 0 25.4.5a.2.2 0 0 0-.2-.1A58.4 58.4 0 0 0 10.6 4.9.2.2 0 0 0 10.5 5C1.5 18.5-1 31.6.3 44.6a.2.2 0 0 0 .1.1 58.8 58.8 0 0 0 17.7 8.9.2.2 0 0 0 .2-.1 42 42 0 0 0 3.6-5.9.2.2 0 0 0-.1-.3 38.7 38.7 0 0 1-5.5-2.6.2.2 0 0 1 0-.4l1.1-.8a.2.2 0 0 1 .2 0c11.5 5.3 24 5.3 35.4 0a.2.2 0 0 1 .2 0l1.1.8a.2.2 0 0 1 0 .4 36.3 36.3 0 0 1-5.5 2.6.2.2 0 0 0-.1.3 47.1 47.1 0 0 0 3.6 5.9.2.2 0 0 0 .2.1 58.6 58.6 0 0 0 17.8-8.9.2.2 0 0 0 .1-.1c1.5-15.5-2.5-28.5-10.6-40.2a.2.2 0 0 0-.1-.1ZM23.7 36.8c-3.5 0-6.4-3.2-6.4-7.1s2.8-7.1 6.4-7.1c3.6 0 6.5 3.2 6.4 7.1 0 3.9-2.8 7.1-6.4 7.1Zm23.6 0c-3.5 0-6.4-3.2-6.4-7.1s2.8-7.1 6.4-7.1c3.6 0 6.5 3.2 6.4 7.1 0 3.9-2.8 7.1-6.4 7.1Z" />
+                          </svg>
+                          <span
+                            style={{
+                              color: "white",
+                              fontWeight: 700,
+                              fontSize: "0.9rem",
+                              letterSpacing: "0.18em",
+                              fontFamily: `'Inter','Helvetica Neue',sans-serif`,
+                              textTransform: "uppercase",
+                            }}
+                          >
+                            JOIN US
+                          </span>
+                          <span
+                            style={{
+                              color: "rgba(255,255,255,0.65)",
+                              fontSize: "0.65rem",
+                              letterSpacing: "0.1em",
+                              fontFamily: "monospace",
+                            }}
+                          >
+                            TENSOR COMMUNITY
+                          </span>
+                        </a>
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </div>
+        {/* z:50 — Persistent UI */}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            zIndex: 50,
+            pointerEvents: "none",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            padding: "clamp(1.25rem, 3.5vw, 2.75rem)",
+          }}
+        >
+          <header
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+              pointerEvents: "auto",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.2rem",
+              }}
+            >
+              <span
+                style={{
+                  color: "white",
+                  fontFamily: "monospace",
+                  fontSize: "0.68rem",
+                  fontWeight: 700,
+                  letterSpacing: "0.3em",
+                }}
+              >
+                NEW_WORLD
+              </span>
+              <span
+                style={{
+                  color: "rgba(255,255,255,0.3)",
+                  fontFamily: "monospace",
+                  fontSize: "0.52rem",
+                  letterSpacing: "0.2em",
+                }}
+              >
+                ACT_NOW:_LIMIT_REACHED
+              </span>
+            </div>
+            {/* ── Header Buttons ───────────────────────────────────────── */}
+            <div
+              style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}
+            >
+              {/* ORACLE Trigger Pill */}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation(); // Don't trigger the scene's unlock handler
+                  setTerminalOpen(true);
+                }}
+                style={{
+                  padding: "0.45rem 1.3rem",
+                  background: "rgba(197, 160, 89, 0.06)",
+                  backdropFilter: "blur(14px)",
+                  WebkitBackdropFilter: "blur(14px)",
+                  border: "1px solid rgba(197, 160, 89, 0.22)",
+                  borderRadius: "999px",
+                  color: "#C5A059",
+                  fontSize: "0.62rem",
+                  letterSpacing: "0.22em",
+                  fontFamily: "monospace",
+                  cursor: "pointer",
+                  transition: "all 0.3s ease",
+                  animation: "oracle-glow 3s ease-in-out infinite",
+                }}
+                onMouseEnter={(e) => {
+                  (e.currentTarget as HTMLButtonElement).style.background =
+                    "rgba(197, 160, 89, 0.14)";
+                  (e.currentTarget as HTMLButtonElement).style.borderColor =
+                    "rgba(197, 160, 89, 0.45)";
+                  (e.currentTarget as HTMLButtonElement).style.boxShadow =
+                    "0 0 20px 2px rgba(197, 160, 89, 0.12)";
+                }}
+                onMouseLeave={(e) => {
+                  (e.currentTarget as HTMLButtonElement).style.background =
+                    "rgba(197, 160, 89, 0.06)";
+                  (e.currentTarget as HTMLButtonElement).style.borderColor =
+                    "rgba(197, 160, 89, 0.22)";
+                  (e.currentTarget as HTMLButtonElement).style.boxShadow =
+                    "none";
+                }}
+                aria-label="Open Oracle Terminal"
+              >
+                ORACLE
+              </button>
+              {/* Language Toggle */}
+              <button
+                onClick={() => setLang((p) => (p === "EN" ? "GE" : "EN"))}
+                style={{
+                  padding: "0.45rem 1.3rem",
+                  background: "rgba(255,255,255,0.07)",
+                  backdropFilter: "blur(14px)",
+                  WebkitBackdropFilter: "blur(14px)",
+                  border: "1px solid rgba(255,255,255,0.14)",
+                  borderRadius: "999px",
+                  color: "white",
+                  fontSize: "0.62rem",
+                  letterSpacing: "0.22em",
+                  fontFamily: "monospace",
+                  cursor: "pointer",
+                  transition: "background 0.2s",
+                }}
+                onMouseEnter={(e) => {
+                  (e.currentTarget as HTMLButtonElement).style.background =
+                    "rgba(255,255,255,0.15)";
+                }}
+                onMouseLeave={(e) => {
+                  (e.currentTarget as HTMLButtonElement).style.background =
+                    "rgba(255,255,255,0.07)";
+                }}
+                aria-label="Toggle language"
+              >
+                {lang === "EN" ? "ქართ" : "ENG"}
+              </button>
+            </div>
+          </header>
+          <main
+            style={{
+              flex: 1,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              pointerEvents: "none",
+            }}
+          >
+            <h1
+              ref={headingRef}
+              style={{
+                color: "white",
+                textAlign: "center",
+                fontSize: "clamp(1.9rem, 5.5vw, 6rem)",
+                fontWeight: 900,
+                lineHeight: 1.05,
+                letterSpacing: lang === "EN" ? "-0.02em" : "0.01em",
+                textTransform: lang === "EN" ? "uppercase" : "none",
+                fontFamily: `'Inter','Helvetica Neue',Arial,sans-serif`,
+                transform: "translateY(-22vh)",
+                mixBlendMode: "difference",
+                padding: "0 1rem",
+                margin: 0,
+                willChange: "transform, opacity",
+              }}
+            >
+              {HEADLINE[lang]}
+            </h1>
+          </main>
+          <footer
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              paddingBottom: "0.5rem",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "0.6rem",
+              }}
+            >
+              <span
+                style={{
+                  color: "rgba(255,255,255,0.35)",
+                  fontSize: "0.52rem",
+                  letterSpacing: "0.32em",
+                  fontFamily: "monospace",
+                  textTransform: "uppercase",
+                }}
+              >
+                SCROLL TO DESCEND
+              </span>
+              <div
+                style={{
+                  width: 1,
+                  height: 52,
+                  background:
+                    "linear-gradient(to bottom, rgba(255,255,255,0.5), transparent)",
+                }}
+              />
+            </div>
+          </footer>
+        </div>
+        {/* Discord pulse + Beacon pulse + Oracle glow keyframes */}
+        <style>{`
+          @keyframes discord-pulse {
+            0%, 100% { box-shadow: 0 0 0 1px rgba(88,101,242,0.5), 0 0 28px 6px rgba(88,101,242,0.25), 0 0 60px 12px rgba(88,101,242,0.12); }
+            50%       { box-shadow: 0 0 0 1px rgba(88,101,242,0.7), 0 0 40px 12px rgba(88,101,242,0.4), 0 0 80px 20px rgba(133,71,255,0.18); }
+          }
+          @keyframes beacon-pulse {
+            0%, 100% {
+              box-shadow: 0 0 0 0 rgba(255,215,0,0.45), 0 0 20px 4px rgba(255,215,0,0.15);
+              transform: scale(1);
+            }
+            50% {
+              box-shadow: 0 0 0 14px rgba(255,215,0,0), 0 0 35px 10px rgba(255,215,0,0.25);
+              transform: scale(1.06);
+            }
+          }
+          @keyframes oracle-glow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(197,160,89,0); }
+            50%       { box-shadow: 0 0 12px 1px rgba(197,160,89,0.08); }
+          }
+        `}</style>
+      </div>
+      {/* ── z:9000 — Audio Unlock UI (outside scene to avoid overflow clip) ── */}
+      {/* Desktop: Sleek Golden Glassmorphism Pill Follower */}
+      <div
+        ref={followerRef}
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          width: 148,
+          height: 38,
+          borderRadius: "999px",
+          background: "rgba(255, 215, 0, 0.05)",
+          backdropFilter: "blur(12px)",
+          WebkitBackdropFilter: "blur(12px)",
+          border: "1px solid rgba(255, 215, 0, 0.2)",
+          boxShadow:
+            "0 0 18px 2px rgba(255, 215, 0, 0.07), 0 0 0 0.5px rgba(255, 215, 0, 0.1) inset",
+          display: isTouch ? "none" : "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          pointerEvents: "none",
+          zIndex: 9000,
+          opacity: 0,
+          willChange: "transform",
+        }}
+      >
+        <span
+          style={{
+            color: "#FFD700",
+            fontFamily: "monospace",
+            fontSize: "0.46rem",
+            fontWeight: 600,
+            letterSpacing: "0.14em",
+            textShadow: "0 0 8px rgba(255, 215, 0, 0.35)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          [ ENABLE_AUDIO ]
+        </span>
+      </div>
+      {/* Mobile: Fixed Golden Beacon Pill */}
+      <div
+        ref={beaconRef}
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          bottom: "2rem",
+          right: "1.5rem",
+          padding: "0.65rem 1.1rem",
+          borderRadius: "999px",
+          background: "rgba(255, 215, 0, 0.07)",
+          backdropFilter: "blur(12px)",
+          WebkitBackdropFilter: "blur(12px)",
+          border: "1px solid rgba(255, 215, 0, 0.28)",
+          boxShadow:
+            "0 0 22px 4px rgba(255, 215, 0, 0.1), inset 0 0 10px rgba(255, 215, 0, 0.03)",
+          pointerEvents: "none",
+          zIndex: 9000,
+          opacity: 0,
+          animation: isTouch ? "beacon-pulse 2s ease-in-out infinite" : "none",
+        }}
+      >
+        <span
+          style={{
+            color: "#FFD700",
+            fontFamily: "monospace",
+            fontSize: "0.46rem",
+            fontWeight: 600,
+            letterSpacing: "0.16em",
+            textShadow: "0 0 8px rgba(255, 215, 0, 0.4)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          [ TAP_FOR_AUDIO ]
+        </span>
+      </div>
+      {/* ── z:10000 — Oracle Transmission Terminal ──────────────────────────── */}
+      <TransmissionTerminal
+        isOpen={terminalOpen}
+        onClose={() => setTerminalOpen(false)}
+      />
+    </>
+  );
+};
+export default Hero;

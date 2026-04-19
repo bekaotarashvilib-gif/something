@@ -1,0 +1,27 @@
+import { Metadata } from "next";
+import { TranslationProvider } from "./components/TranslationContext";
+import Hero from "./components/Hero";
+export const metadata: Metadata = {
+  title: "Tensor Event — The Future of AI in Georgia",
+  description:
+    "A cinematic GSAP 3 scroll experience. Scale beyond the singularity.",
+  openGraph: {
+    title: "Tensor Event — The Future of AI in Georgia",
+    description: "Scroll-driven GSAP 3 warp sequence.",
+    type: "website",
+  },
+};
+
+export default function HomePage() {
+  return (
+    <TranslationProvider>
+      {/*
+        The page body must be at least as tall as the scroll track (500vh)
+        so the browser generates a scrollbar. Hero itself is position:fixed.
+      */}
+      <div style={{ minHeight: "500vh", background: "#050508" }}>
+        <Hero />
+      </div>
+    </TranslationProvider>
+  );
+}

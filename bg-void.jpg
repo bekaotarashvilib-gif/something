@@ -1,0 +1,263 @@
+/* ═══════════════════════════════════════════════════════════════════════════════
+   AURORA INTELLIGENCE PROTOCOL — Oracle Terminal Stylesheet
+   Aligator Agency • Obsidian Glass System
+   ═══════════════════════════════════════════════════════════════════════════════ */
+/* ── Base Reset ─────────────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+body {
+  background: #000000;
+  color: #ffffff;
+  font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+/* ── Oracle Theme Tokens ────────────────────────────────────────────────────── */
+:root {
+  --au-gold: #c5a059;
+  --au-gold-bright: #e8c875;
+  --au-gold-pale: #d4b87a;
+  --au-gold-dim: rgba(197, 160, 89, 0.12);
+  --au-gold-glow: rgba(197, 160, 89, 0.35);
+  --au-gold-molten: rgba(232, 200, 117, 0.55);
+  --au-bronze: #6b5b3e;
+  --au-bronze-dim: rgba(107, 91, 62, 0.25);
+  --au-obsidian: #06060c;
+  --au-obsidian-glass: rgba(6, 6, 12, 0.55);
+  --au-red: #b71c1c;
+  --au-red-dim: rgba(183, 28, 28, 0.12);
+  --au-red-glow: rgba(183, 28, 28, 0.25);
+  --au-green: #4ade80;
+  --au-mono: "SF Mono", "Fira Code", "Cascadia Code", "JetBrains Mono",
+    monospace;
+}
+/* ═══════════════════════════════════════════════════════════════════════════════
+   SCANLINE OVERLAY
+   ═══════════════════════════════════════════════════════════════════════════════ */
+.oracle-scanlines {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0px,
+    transparent 2px,
+    rgba(197, 160, 89, 0.012) 2px,
+    rgba(197, 160, 89, 0.012) 4px
+  );
+  background-size: 100% 4px;
+  animation: scanline-drift 12s linear infinite;
+  mix-blend-mode: overlay;
+}
+.oracle-scanlines::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(197, 160, 89, 0.02) 50%,
+    transparent 100%
+  );
+  height: 40px;
+  animation: scanline-beam 4s ease-in-out infinite;
+}
+@keyframes scanline-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 120px;
+  }
+}
+@keyframes scanline-beam {
+  0%,
+  100% {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(calc(80vh - 40px));
+  }
+}
+/* ═══════════════════════════════════════════════════════════════════════════════
+   ORACLE SCROLLBAR
+   ═══════════════════════════════════════════════════════════════════════════════ */
+.oracle-log-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.oracle-log-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.oracle-log-scroll::-webkit-scrollbar-thumb {
+  background: var(--au-gold-dim);
+  border-radius: 2px;
+}
+.oracle-log-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--au-gold-glow);
+}
+/* ═══════════════════════════════════════════════════════════════════════════════
+   TERMINATE FEED — Tactical Red Toggle
+   ═══════════════════════════════════════════════════════════════════════════════ */
+.oracle-terminate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.75rem;
+  background: var(--au-red-dim);
+  border: 1px solid rgba(183, 28, 28, 0.18);
+  border-radius: 3px;
+  color: rgba(183, 28, 28, 0.5);
+  font-family: var(--au-mono);
+  font-size: 0.42rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  line-height: 1;
+  white-space: nowrap;
+}
+.oracle-terminate-btn::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(183, 28, 28, 0.35);
+  transition: all 0.25s ease;
+  flex-shrink: 0;
+}
+.oracle-terminate-btn:hover {
+  background: rgba(183, 28, 28, 0.18);
+  border-color: rgba(183, 28, 28, 0.4);
+  color: var(--au-red);
+  box-shadow: 0 0 16px var(--au-red-glow), inset 0 0 8px rgba(183, 28, 28, 0.05);
+}
+.oracle-terminate-btn:hover::before {
+  background: var(--au-red);
+  box-shadow: 0 0 6px var(--au-red);
+}
+/* ═══════════════════════════════════════════════════════════════════════════════
+   KEYFRAMES
+   ═══════════════════════════════════════════════════════════════════════════════ */
+/* Brand logo shimmer */
+@keyframes brand-shimmer {
+  0%,
+  100% {
+    text-shadow: 0 0 0 transparent;
+    filter: brightness(1);
+  }
+  50% {
+    text-shadow: 0 0 18px rgba(197, 160, 89, 0.2);
+    filter: brightness(1.08);
+  }
+}
+/* Timer blinking at warning threshold */
+@keyframes timer-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.2;
+  }
+}
+/* Ring slow rotation when active */
+@keyframes ring-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Avatar border pulse when listening */
+@keyframes avatar-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.3), 0 0 0 0 rgba(74, 222, 128, 0);
+  }
+  50% {
+    box-shadow: 0 0 12px 2px rgba(74, 222, 128, 0.15),
+      0 0 0 6px rgba(74, 222, 128, 0.05);
+  }
+}
+/* Mic button recording pulse */
+@keyframes mic-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(74, 222, 128, 0);
+  }
+}
+/* Status dot pulse */
+@keyframes dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+/* Oracle pill glow in Hero header */
+@keyframes oracle-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(197, 160, 89, 0);
+  }
+  50% {
+    box-shadow: 0 0 14px 1px rgba(197, 160, 89, 0.1);
+  }
+}
+/* Discord card pulse (Hero) */
+@keyframes discord-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgba(88, 101, 242, 0.5),
+      0 0 28px 6px rgba(88, 101, 242, 0.25),
+      0 0 60px 12px rgba(88, 101, 242, 0.12);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(88, 101, 242, 0.7),
+      0 0 40px 12px rgba(88, 101, 242, 0.4),
+      0 0 80px 20px rgba(133, 71, 255, 0.18);
+  }
+}
+/* Beacon pill pulse (Hero mobile) */
+@keyframes beacon-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.45),
+      0 0 20px 4px rgba(255, 215, 0, 0.15);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(255, 215, 0, 0),
+      0 0 35px 10px rgba(255, 215, 0, 0.25);
+    transform: scale(1.06);
+  }
+}
+/* Loading spinner */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
